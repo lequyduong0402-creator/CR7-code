@@ -1,3 +1,4 @@
+import {streakAt,attended} from './attendance.js';
 import {metrics,numberFormat,normalize,parseRoadmap,ranks,shift,toDay} from './model.js';
 import {wallet,celebrate,treeRank} from './game.js?v=dragon1';
 import {readings} from './resources.js';
@@ -85,7 +86,8 @@ function renderQuests(today){
 }
 function renderStats() {
   const today = currentDay();
-  const {solved,xp,streak,trees,rating} = metrics(state.entries,today);
+  const streak=streakAt(today);
+  const {solved,xp,trees,rating} = metrics(state.entries,today);
   dragon(streak);
   renderQuests(today);
   const powerRank = ranks[treeRank()];
@@ -106,9 +108,9 @@ function renderStats() {
   $('calendar').replaceChildren(...Array.from({length:7},(_,i) => {
     const day = shift(today,i-6);
     const entry = state.entries[day];
-    const active = entry && entry.solved + entry.ac + entry.upsolve > 0;
+    const active = attended(day);
     const weekday = new Intl.DateTimeFormat('vi-VN',{weekday:'short',timeZone:'UTC'}).format(new Date(day));
-    const button = elt('button',null,{type:'button',class:'day'+(active?' done':''),'aria-label':formatDay(day)+(active?' · Đã luyện':''),'aria-pressed':String(day===$('day').value)});
+    const button = elt('button',null,{type:'button',class:'day'+(active?' done':''),'aria-label':formatDay(day)+(active?' · Đã điểm danh':''),'aria-pressed':String(day===$('day').value)});
     button.append(elt('span',weekday),elt('b',active?'✓':day.slice(-2)));
     button.addEventListener('click',() => chooseDay(day));
     return button;
@@ -143,6 +145,7 @@ table.append(thead,tbody);
 $('rank-table').append(table);
 $('day').max = lastDay;
 chooseDay(lastDay);
+window.addEventListener("cr7-attended",renderStats);
 $('today').onclick = () => chooseDay(currentDay());
 $('day').addEventListener('change',() => { if ($('day').value && $('day').validity.valid) chooseDay($('day').value); });
 $('entry').addEventListener('submit',event => {
