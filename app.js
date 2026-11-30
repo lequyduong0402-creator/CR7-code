@@ -1,7 +1,8 @@
 import {metrics,numberFormat,normalize,parseRoadmap,ranks,shift,toDay} from './model.js';
-import {wallet,celebrate,treeRank} from './game.js';
+import {wallet,celebrate,treeRank} from './game.js?v=dragon1';
 import {readings} from './resources.js';
 
+import {missions,dragon,grant,rewardKey} from './quests.js';
 const $ = id => document.getElementById(id);
 const nf = n => numberFormat.format(n);
 const currentDay = () => toDay(new Date());
@@ -56,9 +57,37 @@ function renderGarden() {
 $('grove-prev').onclick = () => {grove--;renderGarden();};
 $('grove-next').onclick = () => {grove++;renderGarden();};
 
+function dailyRows(today){
+  return missions(today,state.entries[today],Number(localStorage.getItem('cr7-chain:'+today)||0));
+}
+function renderQuests(today){
+  const rows=dailyRows(today);
+  grant(today,rows);
+  let complete=0;
+  const nodes=rows.map(([id,title,count,target,coins])=>{
+    const paid=localStorage.getItem(rewardKey(today,id))!==null;
+    if(paid)complete++;
+    const row=elt('div',null,{class:'quest-row'});
+    const label=elt('div',null);
+    label.append(elt('strong',title),elt('small',paid?'✓ Đã nhận '+coins+' xu':Math.min(count,target)+' / '+target+' · Thưởng '+coins+' xu'));
+    row.append(label);
+    if(id==='topic'&&!paid){
+      const form=elt('form',null);
+      const input=elt('input',null,{type:'number',min:0,max:5,required:'',value:count,'aria-label':'Số bài liên tiếp đã giải theo chủ đề'});
+      form.append(input,elt('button','Ghi',{class:'subtle',type:'submit'}));
+      form.onsubmit=event=>{event.preventDefault();if(currentDay()===today)localStorage.setItem('cr7-chain:'+today,input.value);renderStats();$('quest-msg').textContent='Đã cập nhật thử thách.';};
+      row.append(form);
+    }else row.append(elt('progress',null,{value:paid?target:Math.min(count,target),max:target,'aria-label':title}));
+    return row;
+  });
+  $('quests').replaceChildren(...nodes);
+  $('quest-score').textContent=complete+' / 5 hoàn thành';
+}
 function renderStats() {
   const today = currentDay();
   const {solved,xp,streak,trees,rating} = metrics(state.entries,today);
+  dragon(streak);
+  renderQuests(today);
   const powerRank = ranks[treeRank()];
   const cfRank = rating === null ? null : ranks.findLast(([min]) => rating >= min);
   $('streak').textContent = streak + ' ngày';
